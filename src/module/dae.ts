@@ -336,7 +336,7 @@ const APPLICATION_REFS_AFTER_WORKFLOW = refsPattern(APPLICATION_REF_NAMES.filter
  * values of that application (the caster, its token, the item, midi's rolls), not data the target could supply.
  * `##` references are not touched, so `##tokenUuid` is still the target's.
  */
-export const WORKFLOW_REF_NAMES = ["itemUuid", "itemId", "actorUuid", "tokenUuid", "token", "utilityRollTotal", "damageTotal", "damageApplied", "otherDamage", "bonusDamage"];
+export const WORKFLOW_REF_NAMES = ["itemUuid", "itemId", "actorUuid", "tokenUuid", "token", "utilityRollTotal", "damageTotal", "damageApplied", "otherDamage", "bonusDamage", "choices"];
 const WORKFLOW_REFS = refsPattern(WORKFLOW_REF_NAMES);
 
 const reportedFieldMappings = new Set<string>();
@@ -1708,6 +1708,11 @@ export function classIdentifierRef(item: Item.Implementation | AnyObject): { cla
   }
 }
 
+/** The choices of the use applying an effect: midi sends them as the effects' flags (metaData), or on the effect */
+function useChoices(data: ActiveEffect.Source, options: DoEffectsOptions): unknown {
+  return foundry.utils.getProperty(options.metaData ?? {}, "flags.midi-qol.choices") ?? foundry.utils.getProperty(data, "flags.midi-qol.choices");
+}
+
 /** Fill a dnd5e-mode effect's workflow references (WORKFLOW_REF_NAMES) from the caster and the workflow as it is applied. */
 function fillWorkflowRefs(data: ActiveEffect.Source, item: Item.Implementation, options: DoEffectsOptions) {
   const actor = item.actor;
@@ -1717,7 +1722,9 @@ function fillWorkflowRefs(data: ActiveEffect.Source, item: Item.Implementation, 
   const refs: AnyObject = {
     itemUuid: item.uuid, itemId: item.id, actorUuid: actor?.uuid, tokenUuid: tokenDocument?.uuid, token: tokenDocument?.id,
     utilityRollTotal: context.utilityRollTotal, damageTotal: context.damageTotal, damageApplied: context.damageApplied,
-    otherDamage: context.otherDamage, bonusDamage: context.bonusDamage
+    otherDamage: context.otherDamage, bonusDamage: context.bonusDamage,
+    // The use's choices (midi's M28: @choices.<id>), sent with the effects as their flags
+    choices: useChoices(data, options)
   };
   // @ts-expect-error v14 system.changes on toObject() data
   for (const change of data.system?.changes ?? []) {
@@ -1777,7 +1784,7 @@ export async function applyActivityEffects(
         change,
         doRolls
       });
-      evalArgsOptions.context = { ...rollData, ...(options.context ?? {}) };
+      evalArgsOptions.context = { ...rollData, ...(options.context ?? {}), choices: useChoices(activeEffectData, options) };
       // The activity's own entry in its roll data (prepared values such as save.dc.value), as dnd5e resolves @activity.
       evalArgsOptions.context.activity = activity.getRollData?.()?.activity ?? activity;
       evalArgsOptions.item = activity.item;
@@ -1871,7 +1878,7 @@ export async function applyNonTransferEffects(
         change,
         doRolls
       });
-      evalArgsOptions.context = { ...rollData, ...(options.context ?? {}) };
+      evalArgsOptions.context = { ...rollData, ...(options.context ?? {}), choices: useChoices(activeEffectData, options) };
       evalArgsOptions.item = item;
       if (item.actor) evalArgsOptions.actor = item.actor;
       let newChange = await evalArgs(evalArgsOptions)

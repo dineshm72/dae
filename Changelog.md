@@ -1,3 +1,6 @@
+### 14.6.11
+* Added: `@choices.<id>` in a change value is filled, when the effect is applied, from the choices midi sends with the use (`flags.midi-qol.choices`); current midi-qol releases send none, so it does nothing with them.
+
 ### 14.6.10
 * Added: on dnd5e 6.1, the change dialog's condition builder and phase show for rule changes (advantage, bonus, damage rules), and the ignore/downgrade damage rules offer a list of damage types.
 * Added: on dnd5e 6.1, the condition builder of a rule change offers that roll's fields (roll type, ability, skill, tool, attack type, damage type, critical...) and tests the condition against a roll of the actor picked from a list; advantage rules pick their value (Advantage, Always advantage, Can't have disadvantage...).
