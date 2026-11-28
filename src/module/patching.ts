@@ -45,6 +45,20 @@ export function registerActiveEffectPatches(): void {
       // @ts-expect-error v14 duration.expiry not in fvtt-types yet
       const expiry: string | undefined = this.duration.expiry;
       if (expiry === "updateWorldTime") return true;
+      // 3. A source/target expiry at a turn core skipped (Skip Defeated): dnd5e asks whose turn it now is, never the
+      //    skipped creature's, so the effect outlived its turn. The context says which turn the event is for.
+      if (expiry && PSEUDO_EXPIRIES.has(expiry) && context?.skipped && (event === "turnStart" || event === "turnEnd")) {
+        if (event !== (expiry.endsWith("Start") ? "turnStart" : "turnEnd")) return false;
+        const effect = this as unknown as { start?: { combat?: Combat.Implementation, round?: number, turn?: number }, actor?: Actor.Implementation | null, getSourceActor(): Actor.Implementation | null };
+        const combat: Combat.Implementation | undefined = context.combat ?? game.combat;
+        if (!effect.start?.combat) return true;
+        if (!combat || combat !== effect.start.combat) return false;
+        const whose = expiry.startsWith("target") ? effect.actor : effect.getSourceActor();
+        const combatant = whose ? combat.getCombatantsByActor(whose)[0] : undefined;
+        if (!combatant) return (effect.start.round ?? 0) < context.round;
+        if (combat.turns[context.turn]?.id !== combatant.id) return false;
+        return effect.start.round !== context.round || effect.start.turn !== context.turn;
+      }
       if ((expiry === "turnStart" || expiry === "turnEnd") && event === expiry) {
         // @ts-expect-error v14 start schema not in fvtt-types yet
         const start = this.start;
