@@ -1,4 +1,5 @@
 ### 14.6.11
+* Fixed: a macro named by an item's UUID (the item's stored macro) is built for the user running it, as an ItemMacro is; a stored macro without ownership was refused for players (Foundry 14.371's macro permission changes). The lookup no longer writes into the item's flag.
 * Added: `@choices.<id>` in a change value is filled, when the effect is applied, from the choices midi sends with the use (`flags.midi-qol.choices`); current midi-qol releases send none, so it does nothing with them.
 
 ### 14.6.10

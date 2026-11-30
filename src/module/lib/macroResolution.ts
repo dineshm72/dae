@@ -78,10 +78,8 @@ export async function resolveWorldMacro(nameOrUuid: string): Promise<Macro.Imple
   if (doc instanceof Macro) return doc as Macro.Implementation;
   if (doc instanceof Item) {
     const macroData = (doc as any).flags?.dae?.macro ?? (doc as any).flags?.itemacro?.macro as Macro.CreateData;
-    if (macroData) {
-      macroData.flags = foundry.utils.mergeObject(macroData.flags ?? {}, { dnd5e: { itemMacro: true } });
-      return new CONFIG.Macro.documentClass(macroData) as Macro.Implementation;
-    }
+    // Built for the user running it (stored macro data may carry no ownership), and the item's flag is not changed
+    if (macroData?.command) return createSyntheticMacro(macroData.command, macroData.name || undefined);
   }
   return undefined;
 }
