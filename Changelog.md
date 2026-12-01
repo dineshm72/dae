@@ -1,5 +1,7 @@
 ### 14.6.11
-* Fixed: a macro named by an item's UUID (the item's stored macro) is built for the user running it, as an ItemMacro is; a stored macro without ownership was refused for players (Foundry 14.371's macro permission changes). The lookup no longer writes into the item's flag.
+* Fixed: on Foundry 14.371, a macro referred to by an item's UUID (that item's own macro) was refused for players with "You do not have permission to execute Macro".
+* Fixed: on dnd5e 6, an effect from older content with a Custom-mode change on an attack, damage or ability bonus (`system.bonuses.mwak.damage`, `system.bonuses.weapon.damage`, `system.bonuses.abilities.save` and the like) did not apply its bonus, and some logged "setting getter-only property" each time the actor was prepared. The bonus is applied again; the console names the key to use instead.
+* Verified with dnd5e 6.1.2 and Foundry 14.371.
 * Added: `@choices.<id>` in a change value is filled, when the effect is applied, from the choices midi sends with the use (`flags.midi-qol.choices`); current midi-qol releases send none, so it does nothing with them.
 
 ### 14.6.10

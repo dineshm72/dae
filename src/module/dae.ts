@@ -459,6 +459,8 @@ export function daeApplyChange(
     for (const key of keys) {
       const c = foundry.utils.deepClone(change) as DAEChangeData;
       c.key = key;
+      // Every selector expands to a formula bonus, where custom (older DAE's forced mode) meant add
+      if (c.type === "custom") c.type = "add";
       // Call through the full applyChange chain (including this WRAPPER)
       // so expanded changes get field mappings, dae.eval, phase checks, etc.
       // @ts-expect-error v14 static applyChange

@@ -532,6 +532,9 @@ export class DAESystemDND5E extends DAESystem {
     this.fieldMappings["system.traits.di.all"] = { key: "system.traits.di.value", value: "ALL", type: "add" };
     this.fieldMappings["system.traits.dr.all"] = { key: "system.traits.dr.value", value: "ALL", type: "add" };
     this.fieldMappings["system.traits.dv.all"] = { key: "system.traits.dv.value", value: "ALL", type: "add" };
+    // dnd5e 6 moved these bonuses and keeps the old paths as read-only aliases. Older DAE forced them to custom mode,
+    // which appended to the formula as add does.
+    for (const [original, updated] of MOVED_BONUS_PATHS) this.fieldMappings[`system.${original}`] = { key: `system.${updated}`, type: "add" };
 
     Hooks.callAll("dae.addFieldMappings", this.fieldMappings);
     warn("system is ", game.system)
@@ -1055,31 +1058,13 @@ export class DAESystemDND5E extends DAESystem {
       }
       case "system.traits.weaponProf.value":
         return super.doCustomArrayValue(actor, current, change, undefined)
-      case "system.bonuses.weapon.damage":
-      case "system.bonuses.spell.damage":
-        value = change.value;
-        if (current)
-          value = (change.value.startsWith("+") || change.value.startsWith("-")) ? value : "+" + value;
-        const attacks = change.key === "system.bonuses.weapon.damage" ? this.weaponAttacks : this.spellAttacks;
-        // @ts-expect-error no dnd5e-types
-        attacks.forEach(atType => actor.system.bonuses[atType].damage += value);
-        return true;
-      case "system.bonuses.mwak.attack":
-      case "system.bonuses.mwak.damage":
-      case "system.bonuses.rwak.attack":
-      case "system.bonuses.rwak.damage":
-      case "system.bonuses.msak.attack":
-      case "system.bonuses.msak.damage":
-      case "system.bonuses.rsak.attack":
-      case "system.bonuses.rsak.damage":
+      // The attack-type and ability bonuses dnd5e 6 moved never reach here: field mappings and the selector expansion
+      // turn them into add changes on system.rolls.*.bonus.
       case "system.bonuses.heal.attack":
       case "system.bonuses.heal.damage":
-      case "system.bonuses.abilities.save":
-      case "system.bonuses.abilities.check":
-      case "system.bonuses.abilities.skill":
-        value = change.value;
+        value = String(change.value);
         if (current)
-          value = (change.value.startsWith("+") || change.value.startsWith("-")) ? value : "+" + value;
+          value = (value.startsWith("+") || value.startsWith("-")) ? value : "+" + value;
         foundry.utils.setProperty(actor, change.key, (current || "") + value);
         return true;
 
