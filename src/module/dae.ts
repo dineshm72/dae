@@ -5,7 +5,7 @@ import { macroActorUpdate } from "./daeMacros.js";
 import { DAEChangeData, ValidSpec } from "./Systems/DAESystem.js";
 import { DAESystemDND5E } from "./Systems/DAEdnd5e.js";
 import { DIMEditor } from "./apps/DIMEditor.js";
-import { isEnchantment, registerFieldEditor } from "./apps/DAEActiveEffectConfig.js";
+import { isEnchantment, otherFieldsMap, registerFieldEditor } from "./apps/DAEActiveEffectConfig.js";
 import { AnyMutableObject, AnyObject, InexactPartial } from "fvtt-types/utils";
 import { TokenOrDocument } from "../globals.js";
 import { setupSpecialDurationHooks, getDeprecatedSpecialDurMap, fetchDurationParams } from "./specialDurations.js";
@@ -390,6 +390,35 @@ export function fillApplicationRefs(value: string, data: AnyObject, pattern: Reg
   });
 }
 
+const formulaFieldInstances = new Map<unknown, foundry.data.fields.DataField.Any>();
+
+/** Foundry 14's ActiveEffect statics that fvtt-types (13) lacks */
+type EffectClassV14 = {
+  applyChangeField(targetDoc: unknown, change: unknown, options: { field: foundry.data.fields.DataField.Any, replacementData?: object, modifyTarget?: boolean }): unknown;
+  CHANGE_TYPES?: Record<string, { handler?: unknown }>;
+};
+const effectClassV14 = () => CONFIG.ActiveEffect.documentClass as unknown as EffectClassV14;
+
+/**
+ * The dnd5e formula field to apply a change with, when its key is a flag (no field of its own) that a module declared
+ * to DAE with that type (addAutoFields `type`: the FormulaField class, a subclass or an instance). Core, with no
+ * field, takes the type from the value so far: a number first (-4) turns later dice (-1d4) into 0, and unsigned
+ * values are joined as text. With the field, Add joins them as a formula ("-4 - 1d4", "2 + 1d4") in any order.
+ */
+function declaredFormulaField(targetDoc: any, change: DAEChangeData): foundry.data.fields.DataField.Any | undefined {
+  const FormulaField = globalThis.dnd5e?.dataModels?.fields?.FormulaField;
+  if (!FormulaField || typeof change.key !== "string" || !change.key.startsWith("flags.")) return undefined;
+  const declared: unknown = otherFieldsMap.get(change.key)?.type;
+  if (!declared) return undefined;
+  // A change type with a handler of its own is core's to dispatch
+  if (typeof effectClassV14().CHANGE_TYPES?.[change.type ?? ""]?.handler === "function") return undefined;
+  if (declared instanceof FormulaField) return declared as foundry.data.fields.DataField.Any;
+  if (typeof declared !== "function" || !(declared === FormulaField || declared.prototype instanceof FormulaField)) return undefined;
+  let field = formulaFieldInstances.get(declared);
+  if (!field) formulaFieldInstances.set(declared, field = new (declared as new () => foundry.data.fields.DataField.Any)());
+  return field;
+}
+
 export function daeApplyChange(
   this: any,
   wrapped: Function,
@@ -561,8 +590,12 @@ export function daeApplyChange(
     return overrides;
   }
 
+  // A flag declared to DAE as a formula field is applied with that field, as a system formula field is
+  const formulaField = declaredFormulaField(targetDoc, change);
   for (let i = 0; i < stacks; i++) {
-    const result = wrapped(targetDoc, change, options);
+    const result = formulaField
+      ? { [change.key]: effectClassV14().applyChangeField(targetDoc, change, { ...options, field: formulaField }) }
+      : wrapped(targetDoc, change, options);
     if (result && typeof result === "object") Object.assign(overrides, result);
   }
   return overrides;
