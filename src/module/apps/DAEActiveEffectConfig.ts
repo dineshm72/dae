@@ -92,6 +92,15 @@ const MULTILINE_CHANGE_KEYS: ReadonlySet<string> = new Set([
   "flags.itemacro.macro.data.command",
 ]);
 
+type CodeMirror = foundry.applications.elements.HTMLCodeMirrorElement;
+type ChangeValueField = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement | CodeMirror;
+const isCodeMirror = (field: unknown): field is CodeMirror => field instanceof foundry.applications.elements.HTMLCodeMirrorElement;
+
+/** JSON text laid out for reading; anything else as it is */
+function prettyJSON(value: string): string {
+  try { return JSON.stringify(JSON.parse(value), null, 2); } catch { return value; }
+}
+
 function isMultilineChangeValue(key: string, value: unknown): boolean {
   if (MULTILINE_CHANGE_KEYS.has(key)) return true;
   return typeof value === "string" && value.includes("\n");
@@ -642,13 +651,15 @@ Hooks.on("renderEffectChangeConfig", async (app: foundry.applications.api.Applic
 
   // dnd5e renders the value as a single-line input, which drops the line breaks from macro source,
   // so the first pass takes the stored change rather than that input.
-  let pendingValue: string | undefined = typeof change?.value === "string" ? change.value : undefined;
-  let valueField: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement = plainInput;
+  // A JSON value is stored parsed (dnd5e's dialog parses what it can): shown as its text
+  let pendingValue: string | undefined = typeof change?.value === "string" ? change.value
+    : change?.value && typeof change.value === "object" ? JSON.stringify(change.value) : undefined;
+  let valueField: ChangeValueField = plainInput;
   const completers = new WeakMap<HTMLElement, InputAutocomplete>();
   const data = referenceData(effect);
   const completionMode = (): "none" | "references" | "formula" => {
     const key = keyInput.value;
-    if (getFieldEditor(key) || MULTILINE_CHANGE_KEYS.has(key)) return "none";
+    if (getFieldEditor(key) || MULTILINE_CHANGE_KEYS.has(key) || validSpecsToUse.allSpecsObj[key]?.fieldType instanceof foundry.data.fields.JSONField) return "none";
     return takesFormula(validSpecsToUse.allSpecsObj[key]) ? "formula" : "references";
   };
 
@@ -671,7 +682,7 @@ Hooks.on("renderEffectChangeConfig", async (app: foundry.applications.api.Applic
      */
     // From the change (or a mapped key), as opposed to what an earlier key or type left in the field
     const fromChange = pendingValue !== undefined;
-    const value = pendingValue ?? valueField.value;
+    let value = pendingValue ?? valueField.value;
     pendingValue = undefined;
     // A creature size changed by steps (Add/Subtract a number) takes a number, not a size.
     const stepping = key === "system.traits.size" && ["add", "subtract"].includes(typeSelect?.value ?? "");
@@ -681,7 +692,7 @@ Hooks.on("renderEffectChangeConfig", async (app: foundry.applications.api.Applic
         : undefined)
       ?? daeSystemClass.getOptionsForSpec({ key } as ActiveEffect.ChangeData);
 
-    let next: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+    let next: ChangeValueField;
     if (options && Object.keys(options).length) {
       next = document.createElement("select");
       next.name = "value";
@@ -695,6 +706,17 @@ Hooks.on("renderEffectChangeConfig", async (app: foundry.applications.api.Applic
         opt.textContent = String(label);
         next.append(opt);
       }
+    } else if (spec?.fieldType instanceof foundry.data.fields.JSONField) {
+      // A JSON value: Foundry's JSON editor
+      if (isCodeMirror(valueField)) next = valueField;
+      else {
+        next = document.createElement("code-mirror") as CodeMirror;
+        next.name = "value";
+        next.setAttribute("language", "json");
+        next.setAttribute("indent", "2");
+        next.classList.add("dae-json-value");
+      }
+      value = prettyJSON(value);
     } else if (isMultilineChangeValue(key, value)) {
       if (valueField instanceof HTMLTextAreaElement) next = valueField;
       else {
@@ -709,7 +731,7 @@ Hooks.on("renderEffectChangeConfig", async (app: foundry.applications.api.Applic
       valueField = next;
     }
 
-    if (!(next instanceof HTMLSelectElement) && !completers.has(next)) {
+    if (!(next instanceof HTMLSelectElement) && !isCodeMirror(next) && !completers.has(next)) {
       const field = next;
       const completer: InputAutocomplete = new InputAutocomplete(field,
         valueSuggestions(() => completer, data, completionMode), { openOnFocus: true });

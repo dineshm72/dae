@@ -96,6 +96,9 @@ export class ActiveEffects extends WeirdIntermediate {
           change.label = ValidSpec.actorSpecs["union"].allSpecsObj[change.key]?.label || change.key;
         else
           change.label = ValidSpec.actorSpecs[this.document.type].allSpecsObj[change.key]?.label || change.key;
+        // A JSON value is stored parsed: shown as its text
+        const raw: unknown = change.value;
+        if (raw && typeof raw === "object" && (!Array.isArray(raw) || raw.some(v => v && typeof v === "object"))) change.value = JSON.stringify(raw);
         if (typeof change.value === "string" && change.value.length > 40) {
           change.value = change.value.substring(0, 30) + " ... ";
         } else if (Array.isArray(change.value)) {

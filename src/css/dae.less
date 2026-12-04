@@ -768,3 +768,13 @@
     }
   }
 }
+
+/* A change's JSON value: Foundry's code editor, as wide as the field */
+code-mirror.dae-json-value {
+  flex: 1;
+  min-width: 0;
+  min-height: 12rem;
+}
+code-mirror.dae-json-value + a.dae-edit-value {
+  flex: 0 0 auto;
+}
