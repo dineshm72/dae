@@ -2,7 +2,7 @@
   "id": "dae",
   "title": "Dynamic effects using Active Effects (DAE)",
   "description": "Replacement for dynamic effects",
-  "version": "14.0.22",
+  "version": "14.0.23",
   "authors": [
     {
       "name": "tposney",
@@ -97,12 +97,12 @@
   ],
   "compatibility": {
     "minimum": "14.368",
-    "verified": "14.368",
+    "verified": "14.371",
     "maximum": "14.999"
   },
   "url": "https://github.com/tposney/dae",
   "manifest": "https://github.com/tposney/dae/releases/download/latest-v14/module.json",
-  "download": "https://github.com/tposney/dae/releases/download/v14.0.22/dae-v14.0.22.zip",
+  "download": "https://github.com/tposney/dae/releases/download/v14.0.23/dae-v14.0.23.zip",
   "readme": "https://github.com/tposney/dae/blob/v14/Readme.md",
   "changelog": "https://github.com/tposney/dae/blob/v14/Changelog.md",
   "bugs": "https://github.com/tposney/dae/issues",
