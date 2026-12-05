@@ -1199,7 +1199,8 @@ export async function daeMacro(action: string, actor: Actor.Implementation, effe
       if (!allMacroEffects.includes(change.key)) continue;
       context.stackCount = effectData.flags?.dae?.stacks ?? 1;
       let functionMatch;
-      if (typeof change.value === "string") change.value = change.value.trim();
+      // A macro's value is its arguments as text, whatever Foundry stored (14 stores "0" as a number)
+      change.value = (typeof change.value === "string" ? change.value : change.value === undefined || change.value === null ? "" : typeof change.value === "object" ? JSON.stringify(change.value) : String(change.value)).trim();
       if (change.value.startsWith("function.")) {
         const paramRe = /function\.\w+(\.\w+)*\("[^"]*"(?:\s*,\s*"[^"]*")+?\)/;
         const paramMatch = change.value.match(paramRe);
@@ -2132,6 +2133,7 @@ export function daeInitActions() {
   Hooks.on("updateItem", (item, data, options, userId) => updateStatusEffects(item, options, userId));
   Hooks.on("deleteItem", (item, options, userId) => updateStatusEffects(item, options, userId));
   Hooks.on("createItem", (item, options, userId) => updateStatusEffects(item, options, userId));
+  Hooks.on("createActor", (actor, options, userId) => updateStatusEffects(actor, options, userId));
 
   Hooks.on("deleteActiveEffect", deleteActiveEffectHook);
   //  Hooks.on("preDeleteActiveEffect", preDeleteActiveEffectHook); - moved wrapper to avoid race conditions
@@ -2182,8 +2184,9 @@ export function daeInitActions() {
   actionQueue = new foundry.utils.Semaphore();
 }
 
+// Not compendium actors: their conditions would race importers replacing their effects, and a world copy gets its own on createActor
 function scheduleReconciliation(actor: Actor.Implementation) {
-  if (!dependentConditions || reconciliationPending.has(actor.uuid)) return;
+  if (!dependentConditions || actor.inCompendium || reconciliationPending.has(actor.uuid)) return;
   reconciliationPending.add(actor.uuid);
   actionQueue.add(async () => {
     try {

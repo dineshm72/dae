@@ -1,3 +1,8 @@
+### 14.0.23
+* Fixed: a macro change (`macro.itemMacro`, `macro.activityMacro`, `macro.execute`) whose value is a number or true/false (Foundry 14 stores `0` as a number) threw `change.value.startsWith is not a function` and never ran; it runs with that argument.
+* Fixed: a macro referred to by an item's UUID (that item's own macro) was refused for players with "You do not have permission to execute Macro" (always on Foundry 14.371; before that when the item's stored macro had no player ownership).
+* Fixed: with Dependent Conditions on, updating an existing compendium monster in ddb-importer could stop with "ActiveEffect dnd5einvisible00 does not exist" (compendium actors no longer get dependent conditions; an actor created in the world gets them).
+
 ### 14.0.22
 
 * Changed: DAE has moved to GitHub (https://github.com/tposney/dae): updates and downloads come from its releases, and issues are reported there. Installed copies move over with this update.
