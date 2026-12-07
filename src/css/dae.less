@@ -778,3 +778,31 @@ code-mirror.dae-json-value {
 code-mirror.dae-json-value + a.dae-edit-value {
   flex: 0 0 auto;
 }
+
+/* Script approval: the list scrolls, the buttons stay */
+#dae-script-approval {
+  .window-content {
+    overflow: hidden;
+  }
+  .dae-script-approval {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .dae-script-list {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding-left: 1.5rem;
+  }
+  .dae-script-text {
+    max-height: 12rem;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .form-footer {
+    flex: none;
+  }
+}
