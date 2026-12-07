@@ -2,6 +2,7 @@ import { AnyMutableObject, AnyObject } from "fvtt-types/utils";
 import { debugEnabled, error, i18n, warn } from "../../dae.js";
 import { daeSystemClass, getToken, DAEReadyComplete, DoEffectsOptions, ceInterface, BaseValuesInner } from "../dae.js";
 import { getMessageItemData } from "../lib/effectSource.js";
+import { evaluateExpression } from "../lib/safeEval.js";
 
 /** Core's TokenDocument#ACTIVE_EFFECT_TARGETABLE_KEYS (private in Foundry 14): the token fields `token.*` changes reach. */
 const TOKEN_TARGETABLE_KEYS: readonly string[] = ["name", "width", "height", "depth", "shape", "texture", "alpha",
@@ -376,35 +377,25 @@ export class DAESystem {
     return value;
   }
   public static safeEval(expression: string, sandbox: any, onErrorReturn: any | undefined = undefined) {
-    let result: any;
     const preSetupError = "MidiQOL or fromUuidSync used before setup complete";
-    try {
-      const src = 'with (sandbox) { return ' + expression + '}';
-      const evl = new Function('sandbox', src);
-      sandbox = foundry.utils.mergeObject(sandbox, { Roll });
-      sandbox = foundry.utils.mergeObject(sandbox, { fromUuidSync, getToken, getAttributeValue: this.getAttributeValue, MidiQOL: globalThis.MidiDAEEval ?? {} })
-      if (!DAEReadyComplete && typeof expression === "string" && (expression.includes("fromUuidSync") || expression.includes("MidiQOL"))) {
-        throw new Error(preSetupError)
-      }
-      const sandboxProxy = new Proxy(sandbox, {
-        has: () => true, // Include everything
-        get: (t, k) => k === Symbol.unscopables ? undefined : (t[k] ?? Math[k]),
-        set: () => false && console.error("You may not set properties of the sandbox environment") // No-op
-      });
-      result = evl(sandboxProxy);
-    } catch (err: any) {
-      const message = `dae | safeEval | expression evaluation failed ${expression}`;
-      if (err.message === preSetupError) {
-        console.warn(message, err)
-        warn(message, preSetupError);
-      } else {
-        console.warn(message, err)
+    const message = `dae | safeEval | expression evaluation failed ${expression}`;
+    if (!DAEReadyComplete && typeof expression === "string" && (expression.includes("fromUuidSync") || expression.includes("MidiQOL"))) {
+      console.warn(message, preSetupError);
+      warn(message, preSetupError);
+      return onErrorReturn;
+    }
+    sandbox = foundry.utils.mergeObject(sandbox, { Roll });
+    sandbox = foundry.utils.mergeObject(sandbox, { fromUuidSync, getToken, getAttributeValue: this.getAttributeValue, MidiQOL: globalThis.MidiDAEEval ?? {} })
+    // lib/safeEval.ts: checked when script approval is on; MidiQOL's functions may be called
+    let result: any = evaluateExpression(expression, sandbox, {
+      onErrorReturn, namespaces: ["MidiQOL"],
+      onError: (err, refused) => {
+        if (refused) return;
+        console.warn(message, err);
         console.warn(`Actor: ${sandbox.name} ${sandbox.actorUuid}`);
         if (sandbox.item) console.warn(`Item: ${sandbox.item.name} ${sandbox.item.itemUuid}`);
-
       }
-      result = onErrorReturn;
-    }
+    });
     if (Number.isNumeric(result)) return Number(result);
     if (Number.isNaN(result)) result = onErrorReturn;
     return result;

@@ -1,5 +1,6 @@
 import { debug } from "../../dae.js";
 import { getItemMacroCommand } from "../dae.js";
+import { approvalEnforced, approveScript, checkScript, recordAuthored } from "../lib/scriptApproval.js";
 import ApplicationV2 = foundry.applications.api.ApplicationV2;
 import HandlebarsApplicationMixin = foundry.applications.api.HandlebarsApplicationMixin;
 
@@ -36,7 +37,8 @@ export class DIMEditor extends WeirdIntermediate {
     form: {
       closeOnSubmit: true,
       handler: this.#processSubmitData
-    }
+    },
+    actions: { approveScript: DIMEditor.#onApprove }
   };
 
   static override PARTS = {
@@ -80,7 +82,20 @@ export class DIMEditor extends WeirdIntermediate {
     context.buttons = [{
       type: "submit", icon: "fa-solid fa-save", label: "MACRO.Save"
     }];
+    // Script approval: whether this text runs for everyone (lib/scriptApproval.ts)
+    const command = context.macro?.command;
+    if (approvalEnforced() && command?.trim()) {
+      const document = this.document instanceof foundry.abstract.Document ? this.document : undefined;
+      const { reason } = await checkScript(command, { document });
+      const approved = reason === "approved" || reason === "trusted" || reason === "compendium";
+      context.approval = { label: game.i18n?.localize(approved ? "dae.scriptApproval.Approved" : "dae.scriptApproval.NotApproved"), canApprove: !approved && !!game.user?.isGM };
+    }
     return context;
+  }
+
+  static async #onApprove(this: DIMEditor) {
+    const command = this.form ? new foundry.applications.ux.FormDataExtended(this.form).get("command") as string : undefined;
+    if (command && await approveScript(command)) this.render({ force: false });
   }
 
   static async #processSubmitData(this: DIMEditor, _event: Event, form: HTMLFormElement) {
@@ -89,6 +104,7 @@ export class DIMEditor extends WeirdIntermediate {
   }
 
   async updateMacro(command: string) {
+    recordAuthored([command]);
     if (this.onSubmitCallback) {
       this.submitted = true;
       this.onSubmitCallback(command);

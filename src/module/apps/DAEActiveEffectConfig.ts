@@ -15,6 +15,7 @@ import { advantageRuleOptions, isRuleChangeType } from "./ruleConditions.js";
 import { cannotRollDice, wrapBareDice } from "../lib/diceValues.js";
 import { isMaxHpKey } from "../lib/currentHp.js";
 import { migrateEffectData } from "../migration.js";
+import { recordAuthored, scriptTexts } from "../lib/scriptApproval.js";
 
 export { BooleanFormulaField } from "./BooleanFormulaField.js";
 
@@ -492,6 +493,7 @@ export class DAEActiveEffectConfig extends SheetBase {
 
   async _processSubmitData(event, form, submitData) {
     const document = this.document;
+    recordAuthored(scriptTexts(submitData));
 
     if (!submitData.tint || submitData.tint === "") submitData.tint = null;
     if (submitData.flags?.dae?.enableCondition?.length > 0) submitData.transfer = false;

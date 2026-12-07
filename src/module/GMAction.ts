@@ -27,7 +27,6 @@ export let setupSocket = () => {
   socketlibSocket.register("deleteUuid", _deleteUuid);
   socketlibSocket.register("suspendActiveEffect", _suspendActiveEffect);
   socketlibSocket.register("syncDependents", _syncDependents);
-  socketlibSocket.register("executeMacro", _executeMacro);
   socketlibSocket.register("createActorItem", _createActorItem);
   socketlibSocket.register("removeActorItem", _removeActorItem);
   socketlibSocket.register("_updateActor", _updateActor)

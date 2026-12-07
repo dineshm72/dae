@@ -1,5 +1,7 @@
 import { warn } from "../../dae.js";
 import { getEffectItem, getEffectSource } from "./effectSource.js";
+import { checkScript, notifyRefused } from "./scriptApproval.js";
+import { requestApproval } from "../apps/ScriptApproval.js";
 
 /** Resolve macro command text from an item or raw item data, checking dae and legacy itemacro flag paths. */
 export function getItemMacroCommand(source: unknown): string | undefined {
@@ -56,11 +58,37 @@ export function createSyntheticMacro(command: string, name = "DAE-Item-Macro"): 
   }) as Macro.Implementation;
 }
 
+/** A macro that does nothing, for script text refused (its user is told) */
+function refusedMacro(name: string): Macro.Implementation {
+  notifyRefused(name);
+  return createSyntheticMacro("return;", name);
+}
+
+/** A function path, optionally called with quoted string arguments: nothing else is spliced into code */
+const FUNCTION_PATH = /^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)*(\(\s*("[^"\\]*"\s*(,\s*"[^"\\]*"\s*)*)?\))?$/;
+export function isFunctionPath(functionPath: string): boolean {
+  return FUNCTION_PATH.test(functionPath.trim());
+}
+
+/**
+ * A synthetic Macro for stored script text, if it may run on this client (lib/scriptApproval.ts); otherwise one that
+ * does nothing, and the user is told
+ * @param document the document the text is stored on, for its compendium source
+ */
+export async function createCheckedMacro(command: string, document?: foundry.abstract.Document.Any | null, name = "DAE-Item-Macro"): Promise<Macro.Implementation> {
+  const check = await checkScript(command, { document });
+  if (check.allowed) return createSyntheticMacro(command, name);
+  const label = document && "name" in document && typeof document.name === "string" ? document.name : name;
+  requestApproval({ text: command, name: label, kind: "macro", source: document?.uuid ?? undefined });
+  return refusedMacro(label);
+}
+
 /**
  * Create a synthetic script Macro that calls a global function.
  * Supports paths like "myModule.myFunction" or "myModule.myFunction("arg1", "arg2")".
  */
 export function createFunctionMacro(functionPath: string): Macro.Implementation {
+  if (!isFunctionPath(functionPath)) return refusedMacro(`function.${functionPath}`);
   return createSyntheticMacro(
     `return await ${functionPath}.bind(this)({ speaker, actor, token, character, item, args, scope })`,
     "DAE-Function-Macro"
@@ -79,7 +107,7 @@ export async function resolveWorldMacro(nameOrUuid: string): Promise<Macro.Imple
   if (doc instanceof Item) {
     const macroData = (doc as any).flags?.dae?.macro ?? (doc as any).flags?.itemacro?.macro as Macro.CreateData;
     // Built for the user running it (stored macro data may carry no ownership), and the item's flag is not changed
-    if (macroData?.command) return createSyntheticMacro(macroData.command, macroData.name || undefined);
+    if (macroData?.command) return createCheckedMacro(macroData.command, doc, macroData.name || undefined);
   }
   return undefined;
 }
@@ -172,16 +200,19 @@ export async function resolveMacro(
   }
 
   // Fallback: try resolving name as UUID to a Macro or Item
+  let source: foundry.abstract.Document.Any | null | undefined = item ?? (effectUuid ? fromUuidSync(effectUuid) as ActiveEffect.Implementation | null : undefined);
   if (!macroCommand) {
     const doc = await fromUuid(name);
-    if (doc instanceof Macro) macroCommand = (doc as Macro.Implementation).command;
-    if (doc instanceof Item) macroCommand = getItemMacroCommand(doc);
+    // A Macro document runs as itself: Foundry checks its approval
+    if (doc instanceof Macro) return doc as Macro.Implementation;
+    if (doc instanceof Item) { macroCommand = getItemMacroCommand(doc); source = doc; }
   }
 
   if (!macroCommand) {
     warn(`resolveMacro: No macro found for ${changeKey}, item ${item?.name}`);
-    macroCommand = `if (!args || args[0] === "on") {ui.notifications.warn("${changeKey} | No macro found for item ${item?.name ?? "unknown"}");}`;
+    macroCommand = `if (!args || args[0] === "on") {ui.notifications.warn(${JSON.stringify(`${changeKey} | No macro found for item ${item?.name ?? "unknown"}`)});}`;
+    return createSyntheticMacro(macroCommand);
   }
 
-  return createSyntheticMacro(macroCommand);
+  return createCheckedMacro(macroCommand, source);
 }

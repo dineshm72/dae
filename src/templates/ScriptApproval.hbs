@@ -1,0 +1,20 @@
+<section class="dae-script-approval">
+  <p class="hint">{{intro}}</p>
+  <p class="hint">{{localize "MACRO.APPROVAL.Risk"}}</p>
+  {{#if entries.length}}
+  <ol class="dae-script-list">
+    {{#each entries}}
+    <li>
+      <label class="checkbox">
+        <input type="checkbox" name="approve.{{hash}}" {{checked selected}}>
+        <strong>{{name}}</strong> <span class="hint">{{kindLabel}}{{#if count}} · {{count}}{{/if}}{{#if requestedBy}} · {{requestedBy}}{{/if}}</span>
+      </label>
+      {{#if source}}<div class="hint">{{source}}</div>{{/if}}
+      <pre class="dae-script-text"><code>{{text}}</code></pre>
+    </li>
+    {{/each}}
+  </ol>
+  {{else}}
+  <p>{{localize "dae.scriptApproval.None"}}</p>
+  {{/if}}
+</section>

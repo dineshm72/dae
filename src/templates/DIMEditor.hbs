@@ -4,5 +4,6 @@
         <h4 class="dime-title">{{macro.name}}</h4>
     </header>
 
+    {{#if approval}}<p class="hint">{{approval.label}}{{#if approval.canApprove}} <button type="button" data-action="approveScript"><i class="fa-solid fa-user-shield"></i> {{localize "MACRO.APPROVAL.Approve"}}</button>{{/if}}</p>{{/if}}
     {{formInput macroSchema.fields.command value=macro.command language=editorLang elementType="code-mirror"}}
 </div>

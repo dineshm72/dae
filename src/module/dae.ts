@@ -9,7 +9,9 @@ import { isEnchantment, otherFieldsMap, registerFieldEditor } from "./apps/DAEAc
 import { AnyMutableObject, AnyObject, InexactPartial } from "fvtt-types/utils";
 import { TokenOrDocument } from "../globals.js";
 import { setupSpecialDurationHooks, getDeprecatedSpecialDurMap, fetchDurationParams } from "./specialDurations.js";
-import { resolveItemFromEffect, resolveMacro, createFunctionMacro, getItemMacroCommand as _getItemMacroCommand } from "./lib/macroResolution.js";
+import { resolveItemFromEffect, resolveMacro, createFunctionMacro, isFunctionPath, getItemMacroCommand as _getItemMacroCommand } from "./lib/macroResolution.js";
+import { checkScript, notifyRefused } from "./lib/scriptApproval.js";
+import { requestApproval } from "./apps/ScriptApproval.js";
 import { registerChangeHandler, getChangeHandler, isRegisteredMacroKey, getChangeDestination, getAllMacroEffectKeys, type ChangeHandlerContext } from "./lib/changeHandlerRegistry.js";
 import { filterEffectsForTargeting } from "./lib/effectFiltering.js";
 import { handleExistingEffects, handleStackIncrement } from "./lib/stackingPolicy.js";
@@ -2119,17 +2121,27 @@ export function preUpdateActorHook(candidate: Actor.Implementation, updates: Act
       };
       addEffectSource(lastArg, theEffect, onUpdate.origin);
       let macroText: string | undefined | null;
+      // Item macro text is checked (lib/scriptApproval.ts) before it runs; world macros by Foundry's approval
+      let checkDocument: Item.Implementation | null | undefined = undefined;
+      const macroName = onUpdate.macroName;
       if (onUpdate.macroName.startsWith("ItemMacro")) { // TODO Come back and make sure this is tagged to the effect
+        let macroObject: Item.Implementation | null | undefined;
         if (onUpdate.macroName === "ItemMacro") {
-          macroText = getItemMacroCommand(originItem);
+          macroObject = originItem;
         } else if (onUpdate.macroName.startsWith("ItemMacro.")) {
-          let macroObject = sourceActor?.items.getName(onUpdate.macroName.split(".")[1]);
+          macroObject = sourceActor?.items.getName(onUpdate.macroName.split(".")[1]);
           const originActor = originObject?.parent instanceof Actor ? originObject.parent : originObject?.parent?.parent;
           if (!macroObject) macroObject = originActor?.items.getName(onUpdate.macroName.split(".")[1])
-          if (macroObject) macroText = getItemMacroCommand(macroObject);
         }
+        if (macroObject) macroText = getItemMacroCommand(macroObject);
+        checkDocument = macroObject;
       } else if (onUpdate.macroName.trim().startsWith("function.")) {
-        macroText = `return await ${onUpdate.macroName.trim().replace("function.", "").trim()}(speaker, actor, token, character, scope)`
+        const functionPath = onUpdate.macroName.trim().replace("function.", "").trim();
+        if (!isFunctionPath(functionPath)) {
+          notifyRefused(onUpdate.macroName);
+          continue;
+        }
+        macroText = `return await ${functionPath}(speaker, actor, token, character, scope)`
       } else {
         const theMacro: Macro | undefined = game.macros?.getName(onUpdate.macroName);
         if (!theMacro) {
@@ -2140,9 +2152,14 @@ export function preUpdateActorHook(candidate: Actor.Implementation, updates: Act
           theMacro.execute(); // use the core foundry processing for chat macros
           continue;
         }
+        // Run as itself would: Foundry's approval of the Macro
+        if (!theMacro.canExecute) {
+          notifyRefused(theMacro.name);
+          continue;
+        }
         macroText = theMacro?.command;
       }
-      try { // TODO make an actual macro and then call macro.execute....
+      const runMacro = (macroText: string | null | undefined) => { try { // TODO make an actual macro and then call macro.execute....
         const speaker = ChatMessage.getSpeaker({ actor: candidate });
         const args: any[] = ["onUpdateActor"].concat(onUpdate.args);
         args.push(lastArg);
@@ -2167,7 +2184,13 @@ export function preUpdateActorHook(candidate: Actor.Implementation, updates: Act
       } catch (err) {
         ui.notifications?.error(`There was an error running your macro. See the console (F12) for details`);
         error("dae | Error evaluating macro for onUpdateActor", err)
-      }
+      } };
+      if (checkDocument === undefined || !macroText) runMacro(macroText);
+      else checkScript(macroText, { document: checkDocument }).then(check => {
+        if (check.allowed) return runMacro(macroText);
+        requestApproval({ text: macroText!, name: checkDocument?.name ?? macroName, kind: "macro", source: checkDocument?.uuid });
+        notifyRefused(macroName);
+      });
     }
   } catch (err) {
     console.error("dae | error in onUpdateTarget", err);

@@ -1,6 +1,8 @@
 
 // Import TypeScript modules
 import { registerSettings } from './module/settings.js';
+import { initScriptApproval } from './module/lib/scriptApproval.js';
+import { initScriptApprovalApps } from './module/apps/ScriptApproval.js';
 import { preloadTemplates } from './module/preloadTemplates.js';
 import { registerActiveEffectPatches } from './module/patching.js';
 import { daeSetupActions, daeInitActions, fetchParams } from "./module/dae.js";
@@ -37,6 +39,8 @@ Hooks.once('init', () => {
   registerActiveEffectPatches();
 
   registerSettings();
+  initScriptApproval();
+  initScriptApprovalApps();
   daeInitActions();
   fetchParams();
   // The API before world documents are prepared (between init and setup): other modules' preparation calls it.

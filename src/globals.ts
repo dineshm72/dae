@@ -68,6 +68,12 @@ declare module "fvtt-types/configuration" {
     }
   }
   interface FlagConfig {
+    User: {
+      dae?: {
+        /** Script text hashes: written by this user, approved by this GM (lib/scriptApproval.ts) */
+        scripts?: { authored?: string[]; approved?: string[] };
+      }
+    }
     ActiveEffect: {
       dae?: {
         activity?: string;
@@ -174,6 +180,8 @@ declare module "fvtt-types/configuration" {
     "dae.enableAutoMigration": boolean;
     "dae.migrationVersion": string;
     "dae.damageRulesMigrated": boolean;
+    "dae.scriptApproval": "auto" | "enforce" | "off";
+    "dae.scriptApprovalReviewed": boolean;
 
     // Other module settings
     "ATL.presets": {
