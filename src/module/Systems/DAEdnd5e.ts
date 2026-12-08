@@ -1170,7 +1170,8 @@ function prepareData(this: Actor.Implementation, wrapped) {
     }
 
     // On first prepareData, fire "init" for macro effects so hooks can re-initialize after world load
-    if (initMacrosOnLoad && !daeInitMacroActors.has(this.uuid)) {
+    // Not for an actor in a compendium: stored content, not a creature in play (its effects can't be fetched synchronously either)
+    if (initMacrosOnLoad && !this.pack && !daeInitMacroActors.has(this.uuid)) {
       daeInitMacroActors.add(this.uuid);
       const initEffects: ActiveEffect.Implementation[] = [];
       for (const ef of this.allApplicableEffects()) {
