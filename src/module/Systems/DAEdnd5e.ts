@@ -1188,8 +1188,9 @@ function prepareData(this: Actor.Implementation, wrapped) {
         // @ts-expect-error v14 system.changes
         const hasMacro = ef.system.changes.some(c => c.key.startsWith("macro.itemMacro") || c.key.startsWith("macro.activityMacro") || c.key.startsWith("macro.execute"));
         if (ef.disabled || ef.isSuppressed) continue;
+        // dnd5e 6's applicableType (an effect for the actor, not its items); dnd5e 5.x has none: every effect here is the actor's
         // @ts-expect-error applicableType
-        if (ef.applicableType !== "Actor") continue;
+        if ((ef.applicableType ?? "Actor") !== "Actor") continue;
         if (hasMacro) initEffects.push(ef);
       }
       for (const effect of initEffects) {
