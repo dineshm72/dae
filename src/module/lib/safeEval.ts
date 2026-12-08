@@ -13,9 +13,15 @@ import { approvalEnforced, onRecordsChanged, scriptHash, vouchedBy } from "./scr
  * user or the running user), in which case it runs as written. Off, everything runs as written.
  */
 
-/** Methods an expression may call on any value: none of them changes anything on the values a condition reaches */
+/**
+ * Methods an expression may call on any value: none of them changes the values a condition reaches (new values may be
+ * made: `flat`, `map`, `slice`). Not those that change in place (push, splice, sort, reverse, fill, set, delete), nor
+ * those that can make huge strings (repeat, padStart, padEnd) or call a function from data (replace)
+ */
 export const READ_METHODS = new Set(["includes", "some", "every", "find", "findIndex", "filter", "has", "get", "first",
-  "startsWith", "endsWith", "toLowerCase", "toLocaleLowerCase", "getActionType", "getFlag", "test", "match"]);
+  "startsWith", "endsWith", "toLowerCase", "toLocaleLowerCase", "getActionType", "getFlag", "test", "match",
+  "flat", "flatMap", "map", "reduce", "concat", "slice", "join", "indexOf", "lastIndexOf", "at", "keys", "values", "entries",
+  "toSorted", "toReversed", "trim", "split", "toUpperCase", "toLocaleUpperCase", "substring", "localeCompare", "toFixed"]);
 
 /** Names that lead to Function, prototypes or property definition: never read, never called */
 const REFUSED_NAMES = new Set(["constructor", "__proto__", "prototype", "__defineGetter__", "__defineSetter__",
@@ -27,7 +33,7 @@ const KEYWORDS_REFUSED = new Set(["this", "function", "new", "class", "delete", 
   "package", "private", "protected", "public", "static"]);
 
 /** Methods that call a function they are given: only an arrow function written in the expression, never one from data */
-const CALLBACK_METHODS = new Set(["some", "every", "find", "findIndex", "filter"]);
+const CALLBACK_METHODS = new Set(["some", "every", "find", "findIndex", "filter", "map", "flatMap", "reduce", "toSorted"]);
 
 const HELPER_KEY = "__daeKey";
 const HELPER_STR = "__daeStr";
