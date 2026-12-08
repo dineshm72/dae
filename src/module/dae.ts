@@ -1271,7 +1271,7 @@ export async function daeMacro(action: string, actor: Actor.Implementation, effe
         let macroArgs: any[] = [action];
         macroArgs = macroArgs.concat(args).concat(lastArg);
         const macroActivity = await fromUuid(activityUuid);
-        const effect = fromUuidSync(lastArgOptions.effectUuid) as ActiveEffect.Implementation;
+        const effect = fromUuidSync(lastArgOptions.effectUuid, { strict: false }) as ActiveEffect.Implementation;
         const scope: Macro.ExecuteScope<"script"> = {
           actor,
           token: selfTarget instanceof TokenDocument ? selfTarget.object : selfTarget,
