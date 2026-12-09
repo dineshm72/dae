@@ -134,6 +134,7 @@ function buildTS({alwaysBuild = false}) {
 	return (
 		gulp
 		.src(`src/**/*.ts`)
+		.pipe(sourcemaps.init())
 		.pipe(ts.createProject("tsconfig.json")())
 		.on("error", (error) => {
 			if (alwaysBuild) return;
@@ -141,6 +142,9 @@ function buildTS({alwaysBuild = false}) {
 			this.alreadyRefusedBuild = true;
 			throw error;
 		})
+		// A map beside each file, its TypeScript embedded, under DAE's own root in DevTools (dae:///src/...)
+		.pipe(sourcemaps.mapSources(sourcePath => `src/${sourcePath.replace(/^(\.\.\/)+/, "").replace(/^src\//, "")}`))
+		.pipe(sourcemaps.write(`.`, { includeContent: true, sourceRoot: "dae:///" }))
 		.pipe(gulp.dest(`dist`))
 	);
 }
