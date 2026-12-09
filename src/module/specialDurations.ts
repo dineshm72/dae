@@ -330,6 +330,16 @@ export function preCreateCombatantHook(combatant: Combatant.Implementation, data
   actionQueue.add(expireEffects, actor, effects, { "expiry-reason": "join-combat" });
 }
 
+/**
+ * Whether an effect started later than this world's clock (imported from a world whose clock is further on): its
+ * duration would run from that start and never end here, so it starts now instead.
+ * @param source the effect's source
+ */
+export function startsInFuture(source: object): boolean {
+  const time = foundry.utils.getProperty(source, "start.time");
+  return typeof time === "number" && time > game.time.worldTime;
+}
+
 // ---- Hook registration ----
 
 // @ts-expect-error v14 game.users.activeGM not in fvtt-types yet
@@ -358,11 +368,28 @@ export function setupSpecialDurationHooks() {
   Hooks.on("preCreateActiveEffect", (effectData, options, user) => {
     try {
       migrateDeprecatedSpecialDurations(effectData);
+      if (startsInFuture(effectData._source)) effectData.updateSource(foundry.utils.expandObject({ "start.time": game.time.worldTime }));
     } catch (err) {
       error("preCreateActiveEffect error", err);
     } finally {
       return true;
     }
+  });
+
+  // An actor's effects and its items' arrive with it (no effect _preCreate)
+  Hooks.on("preCreateActor", (actor) => {
+    try {
+      const now = game.time.worldTime;
+      const fixed = (effects: object[]) => effects.some(startsInFuture)
+        ? effects.map(effect => startsInFuture(effect) ? foundry.utils.mergeObject(effect, { start: { time: now } }, { inplace: false }) : effect) : undefined;
+      const source = actor.toObject();
+      const effects = fixed(source.effects);
+      const items = source.items.some(item => fixed(item.effects)) ? source.items.map(item => ({ ...item, effects: fixed(item.effects) ?? item.effects })) : undefined;
+      if (effects || items) actor.updateSource({ ...(effects ? { effects } : {}), ...(items ? { items } : {}) });
+    } catch (err) {
+      error("preCreateActor error", err);
+    }
+    return true;
   });
 
   Hooks.on("deleteCombatant", async (combatant) => {
