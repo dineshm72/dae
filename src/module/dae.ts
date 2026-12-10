@@ -392,7 +392,7 @@ export function fillApplicationRefs(value: string, data: AnyObject, pattern: Reg
   });
 }
 
-const formulaFieldInstances = new Map<unknown, foundry.data.fields.DataField.Any>();
+const declaredFieldInstances = new Map<unknown, foundry.data.fields.DataField.Any>();
 
 /** Foundry 14's ActiveEffect statics that fvtt-types (13) lacks */
 type EffectClassV14 = {
@@ -402,23 +402,32 @@ type EffectClassV14 = {
 const effectClassV14 = () => CONFIG.ActiveEffect.documentClass as unknown as EffectClassV14;
 
 /**
- * The dnd5e formula field to apply a change with, when its key is a flag (no field of its own) that a module declared
- * to DAE with that type (addAutoFields `type`: the FormulaField class, a subclass or an instance). Core, with no
- * field, takes the type from the value so far: a number first (-4) turns later dice (-1d4) into 0, and unsigned
- * values are joined as text. With the field, Add joins them as a formula ("-4 - 1d4", "2 + 1d4") in any order.
+ * The field to apply a change with, when its key is a flag (no field of its own) that a module declared to DAE with
+ * that type (addAutoFields `type`: a dnd5e FormulaField or a NumberField, the class, a subclass or an instance).
+ * Core, with no field, takes the type from the value so far: a number first (-4) turns later dice (-1d4) into 0, and
+ * unsigned values are joined as text. With a formula field, Add joins them as a formula ("-4 - 1d4", "2 + 1d4") in any
+ * order. With a number field, values are numbers: Upgrade/Downgrade compare them (core and dnd5e store the first as
+ * text, so later ones are skipped), and an unset flag starts from the field's initial value.
  */
-function declaredFormulaField(targetDoc: any, change: DAEChangeData): foundry.data.fields.DataField.Any | undefined {
-  const FormulaField = globalThis.dnd5e?.dataModels?.fields?.FormulaField;
-  if (!FormulaField || typeof change.key !== "string" || !change.key.startsWith("flags.")) return undefined;
+function declaredFlagField(targetDoc: any, change: DAEChangeData): foundry.data.fields.DataField.Any | undefined {
+  if (typeof change.key !== "string" || !change.key.startsWith("flags.")) return undefined;
   const declared: unknown = otherFieldsMap.get(change.key)?.type;
   if (!declared) return undefined;
   // A change type with a handler of its own is core's to dispatch
   if (typeof effectClassV14().CHANGE_TYPES?.[change.type ?? ""]?.handler === "function") return undefined;
-  if (declared instanceof FormulaField) return declared as foundry.data.fields.DataField.Any;
-  if (typeof declared !== "function" || !(declared === FormulaField || declared.prototype instanceof FormulaField)) return undefined;
-  let field = formulaFieldInstances.get(declared);
-  if (!field) formulaFieldInstances.set(declared, field = new (declared as new () => foundry.data.fields.DataField.Any)());
+  const kinds = [globalThis.dnd5e?.dataModels?.fields?.FormulaField, foundry.data.fields.NumberField].filter(Boolean);
+  if (kinds.some(kind => declared instanceof kind)) return declared as foundry.data.fields.DataField.Any;
+  if (typeof declared !== "function" || !kinds.some(kind => declared === kind || declared.prototype instanceof kind)) return undefined;
+  let field = declaredFieldInstances.get(declared);
+  if (!field) declaredFieldInstances.set(declared, field = new (declared as new () => foundry.data.fields.DataField.Any)());
   return field;
+}
+
+/** A declared number flag not yet set starts from its field's initial value, so the first change has a number to work on */
+function startDeclaredNumber(targetDoc: any, key: string, field: foundry.data.fields.DataField.Any) {
+  if (!(field instanceof foundry.data.fields.NumberField) || foundry.utils.getProperty(targetDoc, key) !== undefined) return;
+  const initial: unknown = field.getInitialValue({});
+  if (typeof initial === "number") foundry.utils.setProperty(targetDoc, key, initial);
 }
 
 export function daeApplyChange(
@@ -592,11 +601,12 @@ export function daeApplyChange(
     return overrides;
   }
 
-  // A flag declared to DAE as a formula field is applied with that field, as a system formula field is
-  const formulaField = declaredFormulaField(targetDoc, change);
+  // A flag declared to DAE as a formula or number field is applied with that field, as a system field is
+  const declaredField = declaredFlagField(targetDoc, change);
+  if (declaredField && options.modifyTarget !== false) startDeclaredNumber(targetDoc, change.key, declaredField);
   for (let i = 0; i < stacks; i++) {
-    const result = formulaField
-      ? { [change.key]: effectClassV14().applyChangeField(targetDoc, change, { ...options, field: formulaField }) }
+    const result = declaredField
+      ? { [change.key]: effectClassV14().applyChangeField(targetDoc, change, { ...options, field: declaredField }) }
       : wrapped(targetDoc, change, options);
     if (result && typeof result === "object") Object.assign(overrides, result);
   }

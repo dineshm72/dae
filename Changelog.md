@@ -6,6 +6,7 @@
 * Fixed: the window of scripts waiting for approval: the list scrolls and its buttons stay in view.
 * Fixed: a macro named by a Macro document's UUID, or a world macro run by onUpdateTarget, ran without Foundry's macro approval; it now runs as that Macro.
 * Fixed: a `function.` macro name or an item name could put arbitrary code into the macro DAE builds; a function name must be a plain path, optionally called with quoted strings.
+* Added: a flag a module declares as a `NumberField` in `addAutoFields` is applied as a number from the field's initial value: Upgrade/Downgrade compare numbers (core and dnd5e kept the first value as text and skipped later ones), Add sums. midi-qol's `actionsMax`, `attacksMax`, `reactionsMax`, `bonusActionsMax`.
 
 ### 14.6.11
 * Added: on dnd5e 6, a change whose key is declared as a JSON field is edited in Foundry's JSON editor in the change dialog; a value stored as an object or list shows as its JSON text in the dialog and the effects list.
